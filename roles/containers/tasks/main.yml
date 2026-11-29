@@ -5,3 +5,4 @@
 - include_tasks: import-site-monitor-bot.yml
 - include_tasks: copy-files.yml
 - include_tasks: start.yml
+- include_tasks: b2-tracker-bot.yml

@@ -1,0 +1,8 @@
+# Merged over the bot's own docker-compose.yml (cloned from edbasurto/b2-tracker-docker).
+# The repo publishes the health endpoint on 127.0.0.1:8080, but cadvisor already holds
+# 0.0.0.0:8080 on Amaterasu, so the bot would fail to start. !override replaces the list
+# instead of appending to it.
+services:
+  b2-tracker:
+    ports: !override
+      - "127.0.0.1:8091:8080"

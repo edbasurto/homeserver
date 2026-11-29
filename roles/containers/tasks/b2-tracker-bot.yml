@@ -1,0 +1,73 @@
+---
+# B2 Tracker Discord bot (Amaterasu only). Code comes from the bot's own repo, which ships
+# its own Dockerfile and compose file (bot + bundled MongoDB, data in the b2-tracker_mongo-data
+# volume). Same shape as the music bot, but unlike that one this rebuilds and recreates when
+# the code or the .env changes -- the music bot's start task never rebuilds.
+#
+# Vault var required in host_vars/amaterasu/vault.yml: b2_tracker_env, a multi-line string:
+#   BOT_TOKEN=...
+#   LOG_CHANNEL_ID=...
+#   GUILD_ID=...
+# (leave MONGO_URI out to use the bundled MongoDB). One bot token can only be logged in from
+# one place, so stop any other running copy before the first deploy.
+#
+# The register vars are read in the same file on purpose: they decide whether to rebuild /
+# recreate, so the clone, the .env write and the start must share one task list.
+
+- name: Check the B2 Tracker vault variable is defined
+  ansible.builtin.assert:
+    that: b2_tracker_env is defined
+    fail_msg: "b2_tracker_env is missing from host_vars/amaterasu/vault.yml -- add it before deploying the B2 Tracker."
+    quiet: true
+  when: inventory_hostname == "amaterasu"
+
+- name: Clone B2 Tracker repository
+  ansible.builtin.git:
+    repo: https://github.com/edbasurto/b2-tracker-docker.git
+    dest: /home/{{ username }}/b2-tracker-bot
+    version: main
+    force: true
+  register: b2_repo
+  when: inventory_hostname == "amaterasu"
+
+- name: Write B2 Tracker .env from vault
+  ansible.builtin.copy:
+    dest: /home/{{ username }}/b2-tracker-bot/.env
+    content: "{{ b2_tracker_env }}\n"
+    owner: "{{ username }}"
+    group: "{{ username }}"
+    mode: "0600"
+  register: b2_env
+  no_log: true
+  when: inventory_hostname == "amaterasu"
+
+- name: Ensure b2-tracker config directory exists
+  ansible.builtin.file:
+    path: /docker/configs/b2-tracker
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: inventory_hostname == "amaterasu"
+
+- name: Sync B2 Tracker compose override from repo
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/docker/configs/b2-tracker/compose.override.yml"
+    dest: /docker/configs/b2-tracker/compose.override.yml
+    owner: root
+    group: root
+    mode: "0644"
+  register: b2_override
+  when: inventory_hostname == "amaterasu"
+
+- name: Start B2 Tracker
+  community.docker.docker_compose_v2:
+    project_src: /home/{{ username }}/b2-tracker-bot
+    files:
+      - docker-compose.yml
+      - /docker/configs/b2-tracker/compose.override.yml
+    build: "{{ 'always' if b2_repo.changed else 'policy' }}"
+    recreate: "{{ 'always' if (b2_repo.changed or b2_env.changed or b2_override.changed) else 'auto' }}"
+    remove_orphans: true
+    state: present
+  when: inventory_hostname == "amaterasu"

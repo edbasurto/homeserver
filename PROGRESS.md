@@ -694,3 +694,23 @@ like it wasn't happening. Four phases now, each with its own checklist.
       drives on hand are now earmarked for the mini-rack backup dock idea above instead (see
       NAS/3-2-1 item), so this would need either a separate drive or to share one of those.
       Camera compatibility not evaluated yet. Not started.
+
+---
+
+## B2 Tracker bot — added to Amaterasu, 2026-11-29
+
+A Discord bot of mine (`edbasurto/b2-tracker-docker`: the bot plus a bundled MongoDB, with its own
+Dockerfile and compose file) now deploys from this repo the same way the music bot does: Ansible clones
+it to `~/b2-tracker-bot` on Amaterasu, writes its `.env` from a vault variable (`b2_tracker_env`), and
+starts it with `docker_compose_v2`.
+
+Two differences from the music bot's tasks, both deliberate:
+- **Rebuilds when it should.** The task rebuilds the image when the cloned code changed and recreates
+  the containers when the code, the `.env` or the override changed. The music bot's start task never
+  rebuilds, so a pull alone leaves the old image running.
+- **Host port override.** The bot's compose file publishes its health endpoint on `127.0.0.1:8080`, but
+  cadvisor already holds `0.0.0.0:8080` on Amaterasu. `docker/configs/b2-tracker/compose.override.yml`
+  moves it to `127.0.0.1:8091` using `!override`, so the bot's own repo stays unchanged.
+
+The bundled MongoDB keeps its data in the `b2-tracker_mongo-data` volume, which is not yet part of
+the restic backup set.
