@@ -697,12 +697,13 @@ like it wasn't happening. Four phases now, each with its own checklist.
 
 ---
 
-## B2 Tracker bot — added to Amaterasu, 2026-11-29
+## B2 / B3 Tracker bots — added to Amaterasu, 2026-11-29 (B3 added 2026-11-30)
 
-A Discord bot of mine (`edbasurto/b2-tracker-docker`: the bot plus a bundled MongoDB, with its own
-Dockerfile and compose file) now deploys from this repo the same way the music bot does: Ansible clones
-it to `~/b2-tracker-bot` on Amaterasu, writes its `.env` from a vault variable (`b2_tracker_env`), and
-starts it with `docker_compose_v2`.
+Two Discord bots of mine (`edbasurto/b2-tracker-docker`: B2 and B3 from one image, plus a bundled
+MongoDB, with their own Dockerfile and compose file) now deploy from this repo the same way the music bot does: Ansible clones
+it to `~/b2-tracker-bot` on Amaterasu, writes each bot's env file from its own vault variable
+(`b2_tracker_env` -> `.env`, `b3_tracker_env` -> `.env.b3`), and starts the project with
+`docker_compose_v2`.
 
 Two differences from the music bot's tasks, both deliberate:
 - **Rebuilds when it should.** The task rebuilds the image when the cloned code changed and recreates
@@ -710,7 +711,8 @@ Two differences from the music bot's tasks, both deliberate:
   rebuilds, so a pull alone leaves the old image running.
 - **Host port override.** The bot's compose file publishes its health endpoint on `127.0.0.1:8080`, but
   cadvisor already holds `0.0.0.0:8080` on Amaterasu. `docker/configs/b2-tracker/compose.override.yml`
-  moves it to `127.0.0.1:8091` using `!override`, so the bot's own repo stays unchanged.
+  moves B2's to `127.0.0.1:8091` using `!override`, so the bots' own repo stays unchanged. B3's
+  `127.0.0.1:8081` is free here and needs no override.
 
 The bundled MongoDB keeps its data in the `b2-tracker_mongo-data` volume, which is not yet part of
 the restic backup set.
