@@ -716,3 +716,25 @@ Two differences from the music bot's tasks, both deliberate:
 
 The bundled MongoDB keeps its data in the `b2-tracker_mongo-data` volume, which is not yet part of
 the restic backup set.
+
+---
+
+## Skoll — standby host for the B2/B3 trackers, base setup, 2026-12-06
+
+A small cloud VM (1 vCPU / 1 GB, Ubuntu 24.04) is the planned failover standby for the B2/B3 tracker
+bots. It is reachable only over Tailscale, and the provider's cloud firewall is its only firewall (no
+`ufw`/`iptables` on the host, so there is no second ruleset to keep in sync).
+
+- **Own inventory group.** `skoll` sits in `trackers_standby`, not `docker-hosts`, so none of the
+  fleet-wide plays (apt upgrade, container configs, NUT, Tailscale join, the music bot, backups) can
+  reach it. Only the "Tracker standby base setup" play does, and it is tagged `skoll`:
+  `ansible-playbook playbook.yml --limit skoll --tags skoll`.
+- **What that play does:** Docker Engine and the Compose plugin (the vendored `geerlingguy.docker`
+  role; Compose 5.8.1, the bots' compose file needs 2.20+), plus a small `standby-base` role: git,
+  unattended security updates, and `Automatic-Reboot "false"` so an update never reboots it unattended.
+  Verified idempotent.
+- **What it deliberately does not do:** no `.env` files and no containers. A standby that started before
+  the primary held the failover lease would put two bots on one Discord token. The standby deployment
+  comes after the primary side is ready.
+- **Access:** root over SSH with a dedicated key (`~/.ssh/trackers-standby`), copied to Holo, the control
+  plane. If Tailscale access is lost, the provider's web console is the way back in.
