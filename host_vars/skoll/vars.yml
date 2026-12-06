@@ -1,0 +1,3 @@
+---
+# Skoll waits as the B2/B3 standby: it takes a failover lease only after amaterasu's has expired.
+failover_role: standby

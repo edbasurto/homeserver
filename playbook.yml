@@ -96,3 +96,13 @@
   roles:
     - geerlingguy.docker
     - standby-base
+
+# The standby itself. The role checks that amaterasu holds both failover leases before it starts
+# anything, and stops the containers again if the standby ever acquires one. Deploy with:
+#   ansible-playbook playbook.yml --limit skoll --tags skoll-tracker
+- name: Tracker standby deployment (skoll)
+  hosts: trackers_standby
+
+  tags: [skoll-tracker]
+  roles:
+    - tracker-standby

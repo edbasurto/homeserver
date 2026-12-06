@@ -1,0 +1,124 @@
+---
+# B2/B3 tracker STANDBY (skoll). Runs the same compose project as amaterasu with the standby
+# override, FAILOVER_ROLE=standby, and no local MongoDB. It must never connect to Discord while
+# amaterasu is the lease holder, so this role (1) refuses to start unless amaterasu is verifiably
+# active on both leases, and (2) stops the containers again if either standby ever acquires one.
+# Env files come from the same template as amaterasu's; only failover_role, node name and the
+# health-check URLs differ.
+
+- name: Check that amaterasu is up and holds the B2/B3 leases
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ item }}/health"
+    return_content: true
+    status_code: [200, 503]
+  register: primary_health
+  loop: "{{ tracker_primary_health_ports }}"
+  delegate_to: amaterasu
+
+- name: Abort unless amaterasu is the active lease holder for both bots
+  ansible.builtin.assert:
+    that:
+      - item.json.failover.state == "active"
+      - item.json.failover.lease_holder == "amaterasu"
+      - item.json.failover.lease_ok
+    fail_msg: "amaterasu is not holding the lease on port {{ item.item }}; do NOT deploy the standby"
+    quiet: true
+  loop: "{{ primary_health.results }}"
+  loop_control:
+    label: "port {{ item.item }}"
+
+- name: Check the standby variables are defined
+  ansible.builtin.assert:
+    that:
+      - atlas_mongo_uri is defined
+      - b2_bot_token is defined
+      - b3_bot_token is defined
+      - b2_log_channel_id is defined
+      - b3_log_channel_id is defined
+      - tracker_guild_id is defined
+      - b2_healthcheck_url is defined
+      - b3_healthcheck_url is defined
+      - failover_role == "standby"
+    fail_msg: "Missing standby variables: the shared ones in group_vars/trackers/vault.yml (including b2_healthcheck_url and b3_healthcheck_url) and failover_role: standby in host_vars/skoll/vars.yml."
+    quiet: true
+
+- name: Clone B2/B3 Tracker repository
+  ansible.builtin.git:
+    repo: https://github.com/edbasurto/b2-tracker-docker.git
+    dest: "{{ tracker_standby_dir }}"
+    version: main
+    force: true
+  register: standby_repo
+
+- name: Write B2 Tracker .env
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/roles/containers/templates/tracker.env.j2"
+    dest: "{{ tracker_standby_dir }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  vars:
+    tracker_bot_token: "{{ b2_bot_token }}"
+    tracker_log_channel_id: "{{ b2_log_channel_id }}"
+    tracker_healthcheck_ping_url: "{{ b2_healthcheck_url }}"
+  register: standby_b2_env
+  no_log: true
+
+- name: Write B3 Tracker .env.b3
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/roles/containers/templates/tracker.env.j2"
+    dest: "{{ tracker_standby_dir }}/.env.b3"
+    owner: root
+    group: root
+    mode: "0600"
+  vars:
+    tracker_bot_token: "{{ b3_bot_token }}"
+    tracker_log_channel_id: "{{ b3_log_channel_id }}"
+    tracker_healthcheck_ping_url: "{{ b3_healthcheck_url }}"
+  register: standby_b3_env
+  no_log: true
+
+- name: Start the standby and prove it is waiting, not active
+  block:
+    - name: Start B2/B3 Tracker standby
+      community.docker.docker_compose_v2:
+        project_src: "{{ tracker_standby_dir }}"
+        files: "{{ tracker_compose_files }}"
+        build: "{{ 'always' if standby_repo.changed else 'policy' }}"
+        recreate: "{{ 'always' if (standby_repo.changed or standby_b2_env.changed or standby_b3_env.changed) else 'auto' }}"
+        remove_orphans: true
+        state: present
+
+    - name: Wait for both standby bots to report their failover state
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ item }}/health"
+        return_content: true
+        status_code: [200, 503]
+      register: standby_health
+      until: standby_health.json is defined and standby_health.json.failover is defined
+      retries: 30
+      delay: 5
+      loop: "{{ tracker_standby_health_ports }}"
+
+    - name: Abort (and stop the standby) unless both bots are waiting behind amaterasu
+      ansible.builtin.assert:
+        that:
+          - item.json.failover.role == "standby"
+          - item.json.failover.state == "waiting"
+          - item.json.failover.lease_holder == "amaterasu"
+        fail_msg: "the standby on port {{ item.item }} is not waiting behind amaterasu"
+        quiet: true
+      loop: "{{ standby_health.results }}"
+      loop_control:
+        label: "port {{ item.item }}"
+
+  rescue:
+    - name: Stop the standby containers (never down -v)
+      ansible.builtin.command:
+        cmd: "docker compose {{ tracker_compose_files | map('regex_replace', '^', '-f ') | join(' ') }} stop"
+        chdir: "{{ tracker_standby_dir }}"
+      changed_when: true
+
+    - name: Fail the run
+      ansible.builtin.fail:
+        msg: "The standby did not come up cleanly behind amaterasu, so it was stopped. Look at the logs on skoll before retrying."

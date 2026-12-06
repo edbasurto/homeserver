@@ -1,0 +1,10 @@
+---
+tracker_standby_dir: /opt/b2-tracker-bot
+tracker_compose_files:
+  - docker-compose.yml
+  - docker-compose.standby.yml   # drops the local MongoDB: the standby uses Atlas only
+# Where the primary (amaterasu) publishes the bots' /health endpoints. B2 is on 8091, not the
+# repo's default 8080, because cadvisor holds 8080 there (docker/configs/b2-tracker/compose.override.yml).
+tracker_primary_health_ports: [8091, 8081]
+# On this host the bots publish the repo's defaults.
+tracker_standby_health_ports: [8080, 8081]
