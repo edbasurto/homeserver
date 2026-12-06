@@ -85,3 +85,14 @@
 
 # run playbook:
 # $ ansible-playbook -K playbook.yml
+
+# Base setup only: Docker Engine + Compose plugin, unattended security updates (no automatic
+# reboots), git. No .env files and no containers -- the standby deployment comes later, after
+# the primary holds the failover lease. The cloud provider's firewall is the only firewall.
+- name: Tracker standby base setup (skoll)
+  hosts: trackers_standby
+
+  tags: [skoll]
+  roles:
+    - geerlingguy.docker
+    - standby-base

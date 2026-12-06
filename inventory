@@ -46,6 +46,12 @@ chibiterasu
 kutone
 sif
 
+# Standby host for the B2/B3 trackers: a cloud VM reached only over Tailscale, as root, with its
+# own key. Deliberately NOT in docker-hosts: the fleet-wide plays (apt upgrade, container configs,
+# NUT, ...) must never touch it. Only the "Tracker standby base setup" play in playbook.yml does.
+[trackers_standby]
+skoll ansible_host=100.89.112.63 ansible_user=root ansible_connection=ssh ansible_ssh_private_key_file=~/.ssh/trackers-standby ansible_python_interpreter=/usr/bin/python3
+
 [ubuntu:children]
 docker-hosts
 

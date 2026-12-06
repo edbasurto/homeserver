@@ -1,0 +1,46 @@
+---
+# Base setup for the B2/B3 tracker standby host (skoll). Docker itself comes from the
+# geerlingguy.docker role, which runs before this one in the same play. This role does NOT
+# write any .env or start any container: a standby that starts before the primary holds the
+# failover lease would put two bots on the same Discord token.
+
+- name: Install git and unattended-upgrades
+  ansible.builtin.apt:
+    name:
+      - git
+      - unattended-upgrades
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Turn on the daily unattended security-update run
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+
+# Ubuntu's own security pocket stays the default origin; Docker's apt repo is not in it, so
+# Docker never updates (and restarts containers) behind my back.
+- name: Never reboot automatically after an unattended update
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/52unattended-upgrades-local
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "false";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Read the Compose plugin version
+  ansible.builtin.command: docker compose version --short
+  register: standby_compose_version
+  changed_when: false
+
+- name: Check the Compose plugin is new enough (the bots' compose file needs 2.20+)
+  ansible.builtin.assert:
+    that: standby_compose_version.stdout | regex_replace('^v', '') is version('2.20', '>=')
+    fail_msg: "Docker Compose {{ standby_compose_version.stdout }} is older than 2.20."
+    quiet: true
