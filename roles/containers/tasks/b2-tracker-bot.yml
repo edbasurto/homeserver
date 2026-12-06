@@ -27,6 +27,7 @@
       - failover_role in ["off", "primary", "standby"]
     fail_msg: "Missing tracker variables: define atlas_mongo_uri, b2_bot_token, b3_bot_token, b2_log_channel_id, b3_log_channel_id and tracker_guild_id in group_vars/trackers/vault.yml, and failover_role in host_vars/{{ inventory_hostname }}/vars.yml."
     quiet: true
+  tags: [tracker-env]
   when: inventory_hostname == "amaterasu"
 
 - name: Clone B2/B3 Tracker repository
@@ -50,6 +51,7 @@
     tracker_log_channel_id: "{{ b2_log_channel_id }}"
   register: b2_env
   no_log: true
+  tags: [tracker-env]
   when: inventory_hostname == "amaterasu"
 
 - name: Write B3 Tracker .env.b3
@@ -64,6 +66,7 @@
     tracker_log_channel_id: "{{ b3_log_channel_id }}"
   register: b3_env
   no_log: true
+  tags: [tracker-env]
   when: inventory_hostname == "amaterasu"
 
 - name: Ensure b2-tracker config directory exists

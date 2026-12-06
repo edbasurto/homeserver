@@ -7,8 +7,10 @@
 - include_tasks: start.yml
 # Tagged so a bot update is one narrow run, without the fleet-wide apt upgrade in `initialize`:
 #   ansible-playbook playbook.yml --limit amaterasu --tags b2-tracker
+# `--tags tracker-env` only checks the variables and rewrites the env files (running containers
+# keep the environment they were created with, so this changes nothing until the next recreate).
 - include_tasks:
     file: b2-tracker-bot.yml
     apply:
       tags: [b2-tracker]
-  tags: [b2-tracker]
+  tags: [b2-tracker, tracker-env]
