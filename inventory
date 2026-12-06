@@ -46,6 +46,12 @@ chibiterasu
 kutone
 sif
 
+# Every host that runs the B2/B3 trackers (primary and standby). Holds the shared tracker
+# secrets in group_vars/trackers/vault.yml; per-host differences (failover_role) live in host_vars.
+[trackers]
+amaterasu
+skoll
+
 # Standby host for the B2/B3 trackers: a cloud VM reached only over Tailscale, as root, with its
 # own key. Deliberately NOT in docker-hosts: the fleet-wide plays (apt upgrade, container configs,
 # NUT, ...) must never touch it. Only the "Tracker standby base setup" play in playbook.yml does.

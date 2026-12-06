@@ -1,29 +1,31 @@
 ---
 # B2 and B3 Tracker Discord bots (Amaterasu only). Code comes from the bots' own repo, which
-# ships its Dockerfile and one compose project (b2-tracker) running both bots plus a bundled
-# MongoDB (data in the b2-tracker_mongo-data volume). Same shape as the music bot, but unlike
-# that one this rebuilds and recreates when the code or an env file changes -- the music bot's
-# start task never rebuilds.
+# ships its Dockerfile and one compose project (b2-tracker) running both bots plus an optional
+# local MongoDB. Same shape as the music bot, but unlike that one this rebuilds and recreates
+# when the code or an env file changes -- the music bot's start task never rebuilds.
 #
-# Vault vars required in host_vars/amaterasu/vault.yml, each a multi-line string holding one
-# whole env file (B2 and B3 are separate Discord applications, so the tokens differ):
-#   b2_tracker_env  -> .env
-#   b3_tracker_env  -> .env.b3
-# with the keys BOT_TOKEN, MONGO_URI, LOG_CHANNEL_ID, GUILD_ID, and optionally HELPER_ROLE,
-# HEALTH_MAX_LATENCY, STATUS_COMMAND. Do not put MAP_NAME or TRACKER_TITLE in .env.b3: the
-# compose file sets them for B3 and they override the env file. .env.b3 has to exist before
-# compose starts, or compose refuses to start any service. One bot token can only be logged
-# in from one place, so stop any other running copy before deploying.
+# The bots use MongoDB Atlas (atlas_mongo_uri) so that a standby host can take over the same
+# data. The secrets are shared by every host in the [trackers] group and live in
+# group_vars/trackers/vault.yml (see group_vars/trackers/vars.yml for the key list); the
+# per-host failover_role lives in host_vars/<host>/vars.yml. Each env file is rendered from
+# roles/containers/templates/tracker.env.j2. .env.b3 has to exist before compose starts, or
+# compose refuses to start any service. One bot token can only be logged in from one place, so
+# stop any other running copy before deploying.
 #
 # The register vars are read in the same file on purpose: they decide whether to rebuild /
 # recreate, so the clone, the env writes and the start must share one task list.
 
-- name: Check the B2/B3 Tracker vault variables are defined
+- name: Check the tracker variables are defined
   ansible.builtin.assert:
     that:
-      - b2_tracker_env is defined
-      - b3_tracker_env is defined
-    fail_msg: "b2_tracker_env and b3_tracker_env must both be in host_vars/amaterasu/vault.yml -- add them before deploying the trackers."
+      - atlas_mongo_uri is defined
+      - b2_bot_token is defined
+      - b3_bot_token is defined
+      - b2_log_channel_id is defined
+      - b3_log_channel_id is defined
+      - tracker_guild_id is defined
+      - failover_role in ["off", "primary", "standby"]
+    fail_msg: "Missing tracker variables: define atlas_mongo_uri, b2_bot_token, b3_bot_token, b2_log_channel_id, b3_log_channel_id and tracker_guild_id in group_vars/trackers/vault.yml, and failover_role in host_vars/{{ inventory_hostname }}/vars.yml."
     quiet: true
   when: inventory_hostname == "amaterasu"
 
@@ -36,24 +38,30 @@
   register: b2_repo
   when: inventory_hostname == "amaterasu"
 
-- name: Write B2 Tracker .env from vault
-  ansible.builtin.copy:
+- name: Write B2 Tracker .env
+  ansible.builtin.template:
+    src: tracker.env.j2
     dest: /home/{{ username }}/b2-tracker-bot/.env
-    content: "{{ b2_tracker_env }}\n"
     owner: "{{ username }}"
     group: "{{ username }}"
     mode: "0600"
+  vars:
+    tracker_bot_token: "{{ b2_bot_token }}"
+    tracker_log_channel_id: "{{ b2_log_channel_id }}"
   register: b2_env
   no_log: true
   when: inventory_hostname == "amaterasu"
 
-- name: Write B3 Tracker .env.b3 from vault
-  ansible.builtin.copy:
+- name: Write B3 Tracker .env.b3
+  ansible.builtin.template:
+    src: tracker.env.j2
     dest: /home/{{ username }}/b2-tracker-bot/.env.b3
-    content: "{{ b3_tracker_env }}\n"
     owner: "{{ username }}"
     group: "{{ username }}"
     mode: "0600"
+  vars:
+    tracker_bot_token: "{{ b3_bot_token }}"
+    tracker_log_channel_id: "{{ b3_log_channel_id }}"
   register: b3_env
   no_log: true
   when: inventory_hostname == "amaterasu"

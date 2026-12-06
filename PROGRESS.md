@@ -738,3 +738,23 @@ bots. It is reachable only over Tailscale, and the provider's cloud firewall is 
   comes after the primary side is ready.
 - **Access:** root over SSH with a dedicated key (`~/.ssh/trackers-standby`), copied to Holo, the control
   plane. If Tailscale access is lost, the provider's web console is the way back in.
+
+---
+
+## B2 / B3 trackers — shared secrets and Atlas, 2026-12-06
+
+The trackers now support lease-based failover between hosts, which needs one shared MongoDB, so they are
+moving from the bundled Mongo container to MongoDB Atlas. Because a primary (Amaterasu) and a standby
+(Skoll) need the same secrets, the secrets moved out of per-host vault strings:
+
+- **`[trackers]` group** (Amaterasu and Skoll) with `group_vars/trackers/vault.yml` holding the Atlas URI,
+  both bot tokens, both log-channel IDs and the Discord server ID. One copy, so rotating the Atlas
+  password is one edit.
+- **Per-host difference** is a plain `failover_role` in `host_vars/<host>/vars.yml` (`primary` for
+  Amaterasu, `standby` for Skoll).
+- **Env files are rendered** from one template (`roles/containers/templates/tracker.env.j2`) instead of
+  being whole-file vault strings; the template also sets `FAILOVER_ROLE` and `NODE_NAME`.
+- Host variables override group variables, so the old `b2_tracker_env` / `b3_tracker_env` strings in
+  Amaterasu's vault are removed once the new setup is verified.
+- The task refuses to run until every required variable is defined, rather than writing a half-empty
+  env file.

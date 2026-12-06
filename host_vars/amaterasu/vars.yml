@@ -1,0 +1,4 @@
+---
+# Amaterasu holds the B2/B3 failover leases and runs the bots while it is healthy. The standby
+# (skoll) takes over only after the lease has expired.
+failover_role: primary

@@ -1,0 +1,15 @@
+---
+# Shared by every host that runs the B2/B3 trackers (the [trackers] inventory group).
+#
+# Secrets live in group_vars/trackers/vault.yml (ansible-vault encrypted). Keys it must define:
+#   atlas_mongo_uri     the MongoDB Atlas connection string (mongodb+srv://...), password URL-encoded
+#   b2_bot_token        Discord bot token of the B2 application
+#   b3_bot_token        Discord bot token of the B3 application (a different application, so a different token)
+#   b2_log_channel_id   log channel for B2
+#   b3_log_channel_id   log channel for B3 (the same value as B2's if they share one channel)
+#   tracker_guild_id    the Discord server both bots register their slash commands in
+#
+# Per-host values: failover_role (primary / standby / off) is set in host_vars/<host>/vars.yml.
+
+# Optional: the role allowed to use staff commands. Empty = each bot's default ("B2 Helper", "B3 Helper").
+tracker_helper_role: ""
