@@ -44,3 +44,52 @@
     that: standby_compose_version.stdout | regex_replace('^v', '') is version('2.20', '>=')
     fail_msg: "Docker Compose {{ standby_compose_version.stdout }} is older than 2.20."
     quiet: true
+
+# Small cloud droplets ship without swap, so a memory spike (say, both bots starting after a
+# takeover) would get a container OOM-killed instead of just running slower. A swap file plus a
+# low swappiness keeps swap as a safety net rather than something used routinely.
+- name: Create the swap file
+  ansible.builtin.command:
+    cmd: "fallocate -l {{ standby_swap_mb }}M /swapfile"
+    creates: /swapfile
+  register: standby_swapfile
+
+- name: Lock down the swap file
+  ansible.builtin.file:
+    path: /swapfile
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Format the swap file (only when it was just created)
+  ansible.builtin.command: mkswap /swapfile
+  when: standby_swapfile.changed
+
+- name: Mount the swap file at boot
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: '^/swapfile\s'
+    line: "/swapfile none swap sw 0 0"
+
+- name: See what swap is active
+  ansible.builtin.command: swapon --show=NAME --noheadings
+  register: standby_swap_active
+  changed_when: false
+
+- name: Turn the swap file on
+  ansible.builtin.command: swapon /swapfile
+  when: "'/swapfile' not in standby_swap_active.stdout"
+
+- name: Prefer RAM, use swap only under pressure
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/99-standby-swappiness.conf
+    content: |
+      vm.swappiness = {{ standby_swappiness }}
+    owner: root
+    group: root
+    mode: "0644"
+  register: standby_swappiness_file
+
+- name: Apply the swappiness setting now
+  ansible.builtin.command: sysctl -p /etc/sysctl.d/99-standby-swappiness.conf
+  when: standby_swappiness_file.changed
