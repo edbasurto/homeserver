@@ -758,3 +758,13 @@ moving from the bundled Mongo container to MongoDB Atlas. Because a primary (Ama
   Amaterasu's vault are removed once the new setup is verified.
 - The task refuses to run until every required variable is defined, rather than writing a half-empty
   env file.
+
+**Cutover done, 2026-12-06.** The two board-state documents were copied from the bundled Mongo to Atlas with the
+bots stopped and verified identical (the copy refuses to run if the target already holds data), and only then
+were the bots recreated on the Atlas URI. Amaterasu now holds the B2 and B3 failover leases as `primary`.
+Order mattered: a bot started on Atlas first would have saved an empty board over it. The bundled Mongo
+container is still running as an unused fallback copy. Skoll (the standby) is still not started: it needs
+`failover_role: standby`, the standby compose override (`docker-compose.standby.yml`, which drops the local
+Mongo) and its own health-check URLs, and it must not start before this primary holds the leases (it now does).
+`ansible-playbook playbook.yml --limit amaterasu --tags tracker-env` rewrites only the env files, which changes
+nothing running until the next recreate.
