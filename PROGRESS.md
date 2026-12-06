@@ -768,3 +768,11 @@ container is still running as an unused fallback copy. Skoll (the standby) is st
 Mongo) and its own health-check URLs, and it must not start before this primary holds the leases (it now does).
 `ansible-playbook playbook.yml --limit amaterasu --tags tracker-env` rewrites only the env files, which changes
 nothing running until the next recreate.
+
+**Standby deployed, 2026-12-06.** Skoll now runs the same B2/B3 compose project in standby mode
+(`ansible-playbook playbook.yml --limit skoll --tags skoll-tracker`): both bots report `role: standby`,
+`state: waiting`, `lease_holder: amaterasu`, hold no lease and are not connected to Discord. The role refuses to
+start unless Amaterasu is verifiably active on both leases (it polls Amaterasu's `/health` on 8091 and 8081),
+runs the compose project with the standby override so no local Mongo starts, and stops the containers again if
+either standby ever acquires a lease. The health-check ping URLs are set only on Skoll's env files. Amaterasu was
+untouched (no restart). A failover test (stopping the primary) has not been run.
