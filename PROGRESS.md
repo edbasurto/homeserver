@@ -732,7 +732,8 @@ bots. It is reachable only over Tailscale, and the provider's cloud firewall is 
 - **What that play does:** Docker Engine and the Compose plugin (the vendored `geerlingguy.docker`
   role; Compose 5.8.1, the bots' compose file needs 2.20+), plus a small `standby-base` role: git,
   unattended security updates, and `Automatic-Reboot "false"` so an update never reboots it unattended.
-  Verified idempotent.
+  Verified idempotent. A 1 GB swap file with `vm.swappiness=10` was added 2026-12-06: small cloud
+  droplets ship with no swap, so a memory spike after a takeover would otherwise OOM-kill a container.
 - **What it deliberately does not do:** no `.env` files and no containers. A standby that started before
   the primary held the failover lease would put two bots on one Discord token. The standby deployment
   comes after the primary side is ready.
