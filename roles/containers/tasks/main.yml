@@ -5,4 +5,10 @@
 - include_tasks: import-site-monitor-bot.yml
 - include_tasks: copy-files.yml
 - include_tasks: start.yml
-- include_tasks: b2-tracker-bot.yml
+# Tagged so a bot update is one narrow run, without the fleet-wide apt upgrade in `initialize`:
+#   ansible-playbook playbook.yml --limit amaterasu --tags b2-tracker
+- include_tasks:
+    file: b2-tracker-bot.yml
+    apply:
+      tags: [b2-tracker]
+  tags: [b2-tracker]
