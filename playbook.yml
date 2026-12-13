@@ -106,3 +106,14 @@
   tags: [skoll-tracker]
   roles:
     - tracker-standby
+
+# Browser VS Code on Holo itself. Seeds a random password only if no config exists; the real
+# password is set by hand and never touched by this play. Narrow run:
+#   ansible-playbook playbook.yml --limit holo --tags code-server
+- name: code-server on Holo
+  hosts: holo
+  become: yes
+
+  tags: [code-server]
+  roles:
+    - code-server

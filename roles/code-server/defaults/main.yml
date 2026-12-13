@@ -1,0 +1,6 @@
+---
+code_server_version: "4.150.0"
+code_server_sha256: "534c93fc2c137fbc1f4a3ae7a883b41dadd60c3741f7b9dc08a4965d41a5adb3"
+code_server_user: "{{ username }}"
+# Loopback only: nothing but `tailscale serve` (and a local browser) can reach it.
+code_server_bind: "127.0.0.1:8444"

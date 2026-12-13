@@ -1,0 +1,88 @@
+---
+# Browser VS Code on Holo itself (not in a container): its terminal is a normal shell as the
+# user, so it has Node, Claude Code, Ansible and the SSH keys. Reached only over the tailnet,
+# with a password.
+#
+# The password is deliberately NOT managed here. If config.yaml doesn't exist it is seeded with a
+# random password nobody sees; the owner then sets a real one (an argon2 hash) by hand, and
+# this role never overwrites the password lines. It only keeps the bind address, auth mode and
+# cert settings correct. The service is never started unless a password line exists.
+
+- name: Read the installed code-server version
+  ansible.builtin.command: dpkg-query -W -f='${Version}' code-server
+  register: code_server_installed
+  changed_when: false
+  failed_when: false
+
+- name: Download the pinned code-server package
+  ansible.builtin.get_url:
+    url: "https://github.com/coder/code-server/releases/download/v{{ code_server_version }}/code-server_{{ code_server_version }}_amd64.deb"
+    dest: "/var/cache/code-server_{{ code_server_version }}_amd64.deb"
+    checksum: "sha256:{{ code_server_sha256 }}"
+    mode: "0644"
+  when: code_server_installed.stdout != code_server_version
+
+- name: Install the pinned code-server package
+  ansible.builtin.apt:
+    deb: "/var/cache/code-server_{{ code_server_version }}_amd64.deb"
+  when: code_server_installed.stdout != code_server_version
+  notify: restart code-server
+
+- name: Ensure the config directory exists
+  ansible.builtin.file:
+    path: "/home/{{ code_server_user }}/.config/code-server"
+    state: directory
+    owner: "{{ code_server_user }}"
+    group: "{{ code_server_user }}"
+    mode: "0700"
+
+- name: Seed config.yaml with a random password only if it does not exist yet
+  ansible.builtin.copy:
+    dest: "/home/{{ code_server_user }}/.config/code-server/config.yaml"
+    content: |
+      bind-addr: {{ code_server_bind }}
+      auth: password
+      password: {{ lookup('ansible.builtin.password', '/dev/null length=32 chars=ascii_letters,digits') }}
+      cert: false
+    owner: "{{ code_server_user }}"
+    group: "{{ code_server_user }}"
+    mode: "0600"
+    force: false
+  no_log: true
+
+- name: Keep the bind address, auth mode and cert setting correct (password lines untouched)
+  ansible.builtin.lineinfile:
+    path: "/home/{{ code_server_user }}/.config/code-server/config.yaml"
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+  loop:
+    - { regexp: '^bind-addr:', line: "bind-addr: {{ code_server_bind }}" }
+    - { regexp: '^auth:', line: "auth: password" }
+    - { regexp: '^cert:', line: "cert: false" }
+  notify: restart code-server
+
+- name: Keep the config private
+  ansible.builtin.file:
+    path: "/home/{{ code_server_user }}/.config/code-server/config.yaml"
+    owner: "{{ code_server_user }}"
+    group: "{{ code_server_user }}"
+    mode: "0600"
+
+- name: Refuse to start unless a password is configured
+  ansible.builtin.command: grep -E -q '^(hashed-)?password: ?.+' /home/{{ code_server_user }}/.config/code-server/config.yaml
+  changed_when: false
+
+- name: Enable and start code-server
+  ansible.builtin.systemd:
+    name: "code-server@{{ code_server_user }}"
+    enabled: true
+    state: started
+
+- name: Check what tailscale serve publishes
+  ansible.builtin.command: tailscale serve status
+  register: code_server_serve
+  changed_when: false
+
+- name: Publish it to the tailnet over HTTPS (tailnet only, never the public internet)
+  ansible.builtin.command: "tailscale serve --bg --https=443 http://{{ code_server_bind }}"
+  when: code_server_bind not in code_server_serve.stdout
