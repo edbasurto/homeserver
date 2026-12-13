@@ -791,4 +791,11 @@ host-installed code-server (a `.deb`, `systemd` unit `code-server@ookami`) that:
 - runs as the normal user, so its terminal has the same tools as an SSH session (Node, Claude Code, Ansible,
   the SSH keys) and can open `~/homeserver` directly.
 The old container's config and data (`/docker/configs/code-server`, the `code-server_data` volume) were left in
-place. The host install is a hand-installed package, not managed by Ansible yet.
+place.
+
+The host install is now managed by a `code-server` role (play tagged `code-server`, targeting Holo only):
+a pinned, checksum-verified package, the service, the bind/auth/cert settings and the `tailscale serve`
+publish. The password is deliberately not managed: the role seeds a random one only when no config exists,
+never overwrites the password lines, and refuses to start the service without one. A run on the working
+install changed nothing but tightened the config directory to mode 0700.
+`ansible-playbook playbook.yml --limit holo --tags code-server`.
