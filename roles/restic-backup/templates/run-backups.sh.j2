@@ -2,7 +2,7 @@
 # Ansible-managed — do not edit by hand, edit roles/restic-backup/templates/run-backups.sh.j2
 #
 # Backs up Immich, Home Assistant, Mealie, Actual Budget, Nextcloud, and
-# CouchDB (Obsidian LiveSync) to Fenrir via restic. Deliberately excludes
+# CouchDB (Obsidian LiveSync), and the wiki capture bot's source to Fenrir via restic. Deliberately excludes
 # Jellyfin (media is replaceable).
 #
 # Postgres-backed services get a proper pg_dump first — never snapshot a
@@ -60,6 +60,12 @@ NEXTCLOUD_CONFIG_DIR="/docker/configs/nextcloud"
 # to copy its data directory live, no maintenance-mode/dump step needed.
 COUCHDB_DATA_DIR="/docker/configs/couchdb/data"
 
+# --- Wiki capture bot source (plain files) ---
+# Hand-deployed from the Mac (not in this repo, no git remote), so Fenrir holds the only
+# off-host copy. Includes its .env (restic encrypts the repository; the Discord token in
+# it is also what you would need to rebuild the bot). The venv and caches are rebuildable.
+WIKI_BOT_DIR="/home/{{ username }}/claude-wiki-discord-bot"
+
 # --- Run the actual backup ---
 # The raw .db/.sqlite files are excluded from the direct volume backups
 # below since they're already captured safely (and consistently) via the
@@ -73,7 +79,11 @@ restic -o sftp.command="$FENRIR_SFTP_COMMAND" backup \
     "$NEXTCLOUD_DATA_DIR" \
     "$NEXTCLOUD_CONFIG_DIR" \
     "$COUCHDB_DATA_DIR" \
+    "$WIKI_BOT_DIR" \
     --exclude="$MEALIE_DATA_MOUNT/mealie.db" \
+    --exclude="$WIKI_BOT_DIR/.venv" \
+    --exclude="__pycache__" \
+    --exclude="*.swp" \
     --tag amaterasu \
     --tag scheduled
 
