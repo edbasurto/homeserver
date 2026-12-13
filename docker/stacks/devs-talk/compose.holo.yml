@@ -1,24 +1,27 @@
 name: devs-talk
 
 services:
-  code-server:
-    image: lscr.io/linuxserver/code-server:latest
-    container_name: code-server
-    restart: unless-stopped
-    labels:
-      com.ookami.stack: "devs-talk"
-      com.ookami.service: "code-server"
-      com.ookami.owner: "homelab"
-      com.ookami.environment: "dev"
-    env_file: .env.holo
-    volumes:
-      - /docker/configs/code-server:/config
-      - code-server_data:/home/coder/workspace
-    networks:
-      - default
-      - proxy
-    ports:
-      - "8443:8443"
+  # Retired 2026-12-12: it ran with no password and the whole .env.holo in its environment.
+  # code-server now runs on the host itself (systemd, tailnet-only HTTPS); data stays in
+  # /docker/configs/code-server and the code-server_data volume.
+  # code-server:
+  #   image: lscr.io/linuxserver/code-server:latest
+  #   container_name: code-server
+  #   restart: unless-stopped
+  #   labels:
+  #     com.ookami.stack: "devs-talk"
+  #     com.ookami.service: "code-server"
+  #     com.ookami.owner: "homelab"
+  #     com.ookami.environment: "dev"
+  #   env_file: .env.holo
+  #   volumes:
+  #     - /docker/configs/code-server:/config
+  #     - code-server_data:/home/coder/workspace
+  #   networks:
+  #     - default
+  #     - proxy
+  #   ports:
+  #     - "8443:8443"
 
   forgejo:
     image: codeberg.org/forgejo/forgejo:16
@@ -156,7 +159,7 @@ services:
   #     - default
 
 volumes:
-  code-server_data:
+  # code-server_data:
   forgejo_data:
   semaphore_data:
   planka_data:
