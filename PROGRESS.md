@@ -777,3 +777,18 @@ start unless Amaterasu is verifiably active on both leases (it polls Amaterasu's
 runs the compose project with the standby override so no local Mongo starts, and stops the containers again if
 either standby ever acquires a lease. The health-check ping URLs are set only on Skoll's env files. Amaterasu was
 untouched (no restart). A failover test (stopping the primary) has not been run.
+
+---
+
+## code-server moved off Docker onto Holo itself, 2026-12-12
+
+The browser VS Code on Holo used to be a container in `devs-talk`. A check showed it ran with no password
+(`PASSWORD`/`HASHED_PASSWORD` unset) on `0.0.0.0:8443`, with the whole `.env.holo` in its environment, so anything
+on the network got an editor and terminal that could read those secrets. It was retired and replaced by a
+host-installed code-server (a `.deb`, `systemd` unit `code-server@ookami`) that:
+- listens on `127.0.0.1` only, with password auth (an argon2 hash in `~/.config/code-server/config.yaml`, mode 600);
+- is published to the tailnet only, over HTTPS, with `tailscale serve`;
+- runs as the normal user, so its terminal has the same tools as an SSH session (Node, Claude Code, Ansible,
+  the SSH keys) and can open `~/homeserver` directly.
+The old container's config and data (`/docker/configs/code-server`, the `code-server_data` volume) were left in
+place. The host install is a hand-installed package, not managed by Ansible yet.
