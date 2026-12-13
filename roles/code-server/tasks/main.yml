@@ -69,7 +69,13 @@
     mode: "0600"
 
 - name: Refuse to start unless a password is configured
-  ansible.builtin.command: grep -E -q '^(hashed-)?password: ?.+' /home/{{ code_server_user }}/.config/code-server/config.yaml
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -E
+      - -q
+      - '^(hashed-)?password: ?.+'
+      - "/home/{{ code_server_user }}/.config/code-server/config.yaml"
   changed_when: false
 
 - name: Enable and start code-server
