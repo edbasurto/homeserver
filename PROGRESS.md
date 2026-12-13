@@ -811,3 +811,7 @@ minutes after boot), and Skoll stepped back down to `waiting`. The standby was t
 version as the primary. Notes from the test: Skoll was still on the previous version, whose takeover
 announcement crashed (fixed in the newer version), so the announcement fix has not been exercised end to end
 yet; and the standby play correctly refused to run while Amaterasu was down.
+
+**Pelican panel parked, 2026-12-12.** It was unused and reporting unhealthy, so it is commented out of
+`neet-game` and the container is removed; its three volumes and their data are kept (uncomment the service and
+the volumes to bring it back).

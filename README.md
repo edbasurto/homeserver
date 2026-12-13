@@ -136,7 +136,7 @@ Every stack name is a HANABIE song, reworked to hint at what it does.
 | `knowledge-is-blooming` | Kaika Sengen "Cherry Blossoms Are Blooming" | Self-hosted Obsidian LiveSync (CouchDB) |
 | `sunrise-mqtt-soup` | Sunrise Miso-Soup | Home Assistant, Mosquitto |
 | `spicy-queen-ctrl` | Spicy Queen | Homarr, Portainer, WhatUpDocker, Actual Budget |
-| `neet-game` | NEET GAME | Minecraft, Pelican (game-server panel, for future servers) |
+| `neet-game` | NEET GAME | Minecraft (Pelican game-server panel parked, not running) |
 | `devs-talk` | Girl's Talk | Semaphore, Forgejo, Wiki.js, Planka, code-server (MeshCentral disabled for now) |
 | `warning-core` | Warning!! | Prometheus + Grafana (Holo), agent-only elsewhere |
 | `good-day-so-epic` | Today's Good Day & So Epic | Sandbox — intentionally empty, Chibiterasu only |
