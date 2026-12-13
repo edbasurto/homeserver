@@ -799,3 +799,15 @@ publish. The password is deliberately not managed: the role seeds a random one o
 never overwrites the password lines, and refuses to start the service without one. A run on the working
 install changed nothing but tightened the config directory to mode 0700.
 `ansible-playbook playbook.yml --limit holo --tags code-server`.
+
+---
+
+## Tracker failover tested, 2026-12-12
+
+Amaterasu was switched off while it held both B2/B3 leases. Skoll (the standby) took both leases about four
+minutes later and ran the bots with the database on Atlas; when Amaterasu came back, its bots started in
+`waiting` and reclaimed both leases after the database had been reachable for about five minutes (roughly six
+minutes after boot), and Skoll stepped back down to `waiting`. The standby was then brought up to the same code
+version as the primary. Notes from the test: Skoll was still on the previous version, whose takeover
+announcement crashed (fixed in the newer version), so the announcement fix has not been exercised end to end
+yet; and the standby play correctly refused to run while Amaterasu was down.
