@@ -64,7 +64,7 @@ COUCHDB_DATA_DIR="/docker/configs/couchdb/data"
 # Hand-deployed from the Mac (not in this repo, no git remote), so Fenrir holds the only
 # off-host copy. Includes its .env (restic encrypts the repository; the Discord token in
 # it is also what you would need to rebuild the bot). The venv and caches are rebuildable.
-WIKI_BOT_DIR="/home/{{ username }}/claude-wiki-discord-bot"
+WIKI_BOT_DIR="/home/ookami/claude-wiki-discord-bot"  # literal: this file is copied, not templated
 
 # --- Run the actual backup ---
 # The raw .db/.sqlite files are excluded from the direct volume backups
